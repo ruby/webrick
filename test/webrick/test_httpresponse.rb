@@ -116,6 +116,25 @@ module WEBrick
       refute_match(/<img/, io.string)
     end
 
+    def test_location_with_non_ascii_is_percent_encoded
+      res.request_uri = URI("http://example.com/current")
+      res.status = 302
+      res["Location"] = "http://dxczjjuegupb.cloudfront.net/wp-content/uploads/2017/10/Оуэн-Мэтьюс.jpg"
+      res.setup_header
+      assert_equal(
+        "http://dxczjjuegupb.cloudfront.net/wp-content/uploads/2017/10/%D0%9E%D1%83%D1%8D%D0%BD-%D0%9C%D1%8D%D1%82%D1%8C%D1%8E%D1%81.jpg",
+        res["location"]
+      )
+    end
+
+    def test_relative_location_with_non_ascii_is_resolved
+      res.request_uri = URI("http://example.com/dir/page")
+      res.status = 302
+      res["Location"] = "Оуэн.jpg"
+      res.setup_header
+      assert_equal "http://example.com/dir/%D0%9E%D1%83%D1%8D%D0%BD.jpg", res["location"]
+    end
+
     def test_304_does_not_log_warning
       res.status      = 304
       res.setup_header
