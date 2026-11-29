@@ -84,6 +84,18 @@ class TestWEBrickUtils < Test::Unit::TestCase
     assert_expired(m)
   end
 
+  def test_ipv6_wildcard_matches_tcpserver
+    omit "IPV6_V6ONLY is not available" unless Socket.const_defined?(:IPV6_V6ONLY)
+    listeners = WEBrick::Utils.create_listeners("::", 0)
+    plain = TCPServer.new("::", 0)
+    webrick_flag = listeners.first.getsockopt(Socket::IPPROTO_IPV6, Socket::IPV6_V6ONLY).int
+    plain_flag = plain.getsockopt(Socket::IPPROTO_IPV6, Socket::IPV6_V6ONLY).int
+    assert_equal plain_flag, webrick_flag
+  ensure
+    listeners&.each(&:close)
+    plain&.close
+  end
+
   def test_create_listeners
     addr = listener_address(0)
     port = addr.slice!(1)
