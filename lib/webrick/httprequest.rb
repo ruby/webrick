@@ -229,6 +229,8 @@ module WEBrick
         @query_string = @request_uri.query
         @script_name = ""
         @path_info = @path.dup
+      rescue HTTPStatus::Error
+        raise
       rescue
         raise HTTPStatus::BadRequest, "bad URI '#{@unparsed_uri}'."
       end
@@ -543,6 +545,12 @@ module WEBrick
         host, port = @forwarded_host, @forwarded_port
       elsif self["host"]
         host, port = parse_host_request_line(self["host"])
+        unless host
+          # An empty or unparseable Host is an invalid request. Leaving
+          # @host nil makes SERVER_NAME missing and the app answers 500
+          # (webrick#175).
+          raise HTTPStatus::BadRequest, "invalid host: #{self["host"].inspect}"
+        end
         port = port.to_i if port
       elsif @addr.size > 0
         host, port = @addr[2], @addr[1]
