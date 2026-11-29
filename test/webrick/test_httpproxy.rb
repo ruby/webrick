@@ -273,6 +273,50 @@ class TestWEBrickHTTPProxy < Test::Unit::TestCase
     return cert
   end if defined?(OpenSSL::SSL)
 
+  def read_response_head(socket)
+    head = +""
+    until head.include?("\r\n\r\n")
+      head << socket.readpartial(1024)
+    end
+    head
+  end
+
+  def test_connect_success_omits_message_length
+    origin = TCPServer.new("127.0.0.1", 0)
+    origin_port = origin.addr[1]
+    accepter = Thread.new { origin.accept }
+    TestWEBrick.start_httpproxy(:ServerName => "localhost") {|_, addr, port, _|
+      TCPSocket.open(addr, port) do |client|
+        client.write("CONNECT 127.0.0.1:#{origin_port} HTTP/1.1\r\n" \
+                     "Host: 127.0.0.1:#{origin_port}\r\n\r\n")
+        head = read_response_head(client)
+        assert_match(%r{\AHTTP/1\.[01] 200 }, head)
+        assert_not_match(/content-length/i, head)
+        assert_not_match(/transfer-encoding/i, head)
+        client.write("ping")
+        origin_sock = accepter.value
+        assert_equal("ping", origin_sock.read(4))
+        origin_sock.write("pong")
+        assert_equal("pong", client.read(4))
+        origin_sock.close
+      end
+    }
+  ensure
+    accepter&.kill
+    origin&.close
+  end
+
+  def test_connect_failure_keeps_content_length
+    TestWEBrick.start_httpproxy(:ServerName => "localhost") {|_, addr, port, _|
+      TCPSocket.open(addr, port) do |client|
+        client.write("CONNECT 127.0.0.1:1 HTTP/1.1\r\nHost: 127.0.0.1:1\r\n\r\n")
+        response = client.read
+        assert_match(%r{\AHTTP/1\.[01] [45]\d\d }, response)
+        assert_match(/content-length/i, response)
+      end
+    }
+  end
+
   def test_connect
     # Testing CONNECT to proxy server
     #
