@@ -1,6 +1,7 @@
 # frozen_string_literal: false
 require "test/unit"
 require "net/http"
+require "socket"
 require "webrick"
 require_relative "utils"
 
@@ -15,6 +16,20 @@ class TestWEBrickHTTPServer < Test::Unit::TestCase
   def teardown
     WEBrick::Utils::TimeoutHandler.terminate
     super
+  end
+
+  def test_empty_host_header_responds_400
+    log_tester = lambda do |log, _access_log|
+      assert_match(/invalid host/, log.join)
+    end
+    TestWEBrick.start_httpserver({}, log_tester) do |server, addr, port, _log|
+      server.mount_proc("/") {|_, res| res.body = "ok" }
+      TCPSocket.open(addr, port) do |sock|
+        sock.write("GET / HTTP/1.1\r\nHost: \r\nConnection: close\r\n\r\n")
+        status = sock.gets
+        assert_match(/\AHTTP\/1\.1 400 /, status)
+      end
+    end
   end
 
   def test_mount
