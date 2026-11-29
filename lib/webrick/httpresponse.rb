@@ -282,8 +282,13 @@ module WEBrick
       end
 
       # Determine the message length (RFC2616 -- 4.4 Message Length)
-      if @status == 304 || @status == 204 || HTTPStatus::info?(@status)
+      # A 2xx response to CONNECT is a tunnel, not a message body.
+      # RFC 9110 forbids Content-Length and Transfer-Encoding there.
+      connect_tunnel = @request_method == "CONNECT" && HTTPStatus.success?(@status)
+      if @status == 304 || @status == 204 || HTTPStatus.info?(@status) || connect_tunnel
         @header.delete('content-length')
+        @header.delete('transfer-encoding')
+        @chunked = false
         @body = ""
       elsif chunked?
         @header["transfer-encoding"] = "chunked"
@@ -302,7 +307,7 @@ module WEBrick
       if @header['connection'] == "close"
          @keep_alive = false
       elsif keep_alive?
-        if chunked? || @header['content-length'] || @status == 304 || @status == 204 || HTTPStatus.info?(@status)
+        if chunked? || @header['content-length'] || @status == 304 || @status == 204 || HTTPStatus.info?(@status) || connect_tunnel
           @header['connection'] = "Keep-Alive"
         else
           msg = "Could not determine content-length of response body. Set content-length of the response or set Response#chunked = true"
