@@ -13,6 +13,25 @@ class TestWEBrickServer < Test::Unit::TestCase
     end
   end
 
+  def test_concurrent_shutdown_does_not_raise
+    errors = Queue.new
+    config = { :Logger => WEBrick::Log.new([], WEBrick::BasicLog::WARN) }
+    TestWEBrick.start_server(Echo, config) do |server, addr, port, _log|
+      true while server.status != :Running
+      TCPSocket.open(addr, port) {|sock| sock.puts("x"); sock.gets }
+      threads = 30.times.map do
+        Thread.new do
+          server.stop
+          server.shutdown
+        rescue => e
+          errors << e
+        end
+      end
+      threads.each(&:join)
+    end
+    assert errors.empty?
+  end
+
   def test_server
     TestWEBrick.start_server(Echo){|server, addr, port, log|
       TCPSocket.open(addr, port){|sock|

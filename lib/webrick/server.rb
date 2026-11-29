@@ -101,6 +101,7 @@ module WEBrick
 
       @listeners = []
       @shutdown_pipe = nil
+      @shutdown_pipe_mutex = Mutex.new
       unless @config[:DoNotListen]
         raise ArgumentError, "Port must be an integer" unless @config[:Port].to_s == @config[:Port].to_i.to_s
 
@@ -339,18 +340,25 @@ module WEBrick
     end
 
     def cleanup_shutdown_pipe(shutdown_pipe)
-      @shutdown_pipe = nil
-      shutdown_pipe&.each(&:close)
+      @shutdown_pipe_mutex.synchronize do
+        return unless @shutdown_pipe.equal?(shutdown_pipe)
+        @shutdown_pipe = nil
+        shutdown_pipe&.each do |io|
+          io.close unless io.closed?
+        end
+      end
     end
 
+    # stop writes the pipe while shutdown and the server thread close it.
+    # Those have to be the same critical section, or write runs on a closed
+    # fd (webrick#102).
     def alarm_shutdown_pipe
-      _, pipe = @shutdown_pipe # another thread may modify @shutdown_pipe.
-      if pipe
-        if !pipe.closed?
-          begin
-            yield pipe
-          rescue IOError # closed by another thread.
-          end
+      @shutdown_pipe_mutex.synchronize do
+        _, pipe = @shutdown_pipe
+        return unless pipe && !pipe.closed?
+        begin
+          yield pipe
+        rescue IOError # closed by another thread.
         end
       end
     end
