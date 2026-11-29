@@ -81,6 +81,18 @@ class TestWEBrickHTTPRequest < Test::Unit::TestCase
     }
   end
 
+  def test_empty_host_header_is_a_bad_request
+    ["Host: \r\n", "Host:\r\n", "Host: not a host\r\n"].each do |host|
+      msg = "GET / HTTP/1.1\r\n#{host}\r\n"
+      req = WEBrick::HTTPRequest.new(WEBrick::Config::HTTP)
+      err = assert_raise(WEBrick::HTTPStatus::BadRequest) do
+        req.parse(StringIO.new(msg))
+      end
+      assert_equal(400, err.code)
+      assert_match(/invalid host/, err.message)
+    end
+  end
+
   def test_invalid_content_length_header
     ['', ' ', ' +1', ' -1', ' a'].each do |cl|
       msg = <<~HTTP.gsub("\n", "\r\n")
