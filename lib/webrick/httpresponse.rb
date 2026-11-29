@@ -314,10 +314,12 @@ module WEBrick
         @header['connection'] = "close"
       end
 
-      # Location is a single absoluteURI.
+      # Location is a single absoluteURI. Non-ASCII is percent-encoded
+      # so URI#merge does not raise (webrick#110).
       if location = @header['location']
         if @request_uri
-          @header['location'] = @request_uri.merge(location).to_s
+          ascii = location.b.gsub(/[^\x00-\x7F]/n) { |byte| "%%%02X" % byte.ord }
+          @header['location'] = @request_uri.merge(ascii).to_s
         end
       end
     end
