@@ -57,6 +57,11 @@ module WEBrick
       unless port
         raise ArgumentError, "must specify port"
       end
+      # tcp_server_sockets forces IPV6_V6ONLY. A bind to the IPv6 wildcard
+      # should follow TCPServer, which leaves that to the OS (webrick#99).
+      if ipv6_unspecified?(address)
+        return [TCPServer.new(address, port)]
+      end
       sockets = Socket.tcp_server_sockets(address, port)
       sockets = sockets.map {|s|
         s.autoclose = false
@@ -67,6 +72,15 @@ module WEBrick
       return sockets
     end
     module_function :create_listeners
+
+    def ipv6_unspecified?(address)
+      return false if address.nil? || address == ""
+      addr = Addrinfo.ip(address.to_s)
+      addr.ipv6? && addr.ipv6_unspecified?
+    rescue SocketError
+      false
+    end
+    module_function :ipv6_unspecified?
 
     ##
     # Characters used to generate random strings
