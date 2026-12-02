@@ -262,7 +262,7 @@ module WEBrick
     # Quotes and escapes quotes in +str+
 
     def quote(str)
-      +'"' << str.gsub(/[\\\"]/o, "\\\1") << '"'
+      +'"' << str.gsub(/[\\\"]/o, "\\\\\\&") << '"'
     end
     module_function :quote
 
