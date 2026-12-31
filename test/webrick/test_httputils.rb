@@ -5,6 +5,15 @@ require "webrick/httputils"
 class TestWEBrickHTTPUtils < Test::Unit::TestCase
   include WEBrick::HTTPUtils
 
+  def test_quote
+    assert_equal('"abc"', quote("abc"))
+    assert_equal('"a\\"b"', quote('a"b'))
+    assert_equal('"a\\\\b"', quote('a\\b'))
+    ['a"b', 'a\\b', '\\"', '"'].each do |str|
+      assert_equal(str, dequote(quote(str)))
+    end
+  end
+
   def test_normilize_path
     assert_equal("/foo",       normalize_path("/foo"))
     assert_equal("/foo/bar/",  normalize_path("/foo/bar/"))
