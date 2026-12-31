@@ -232,7 +232,7 @@ module WEBrick
     HopByHop = %w( connection keep-alive proxy-authenticate upgrade
                    proxy-authorization te trailers transfer-encoding )
     ShouldNotTransfer = %w( set-cookie proxy-connection )
-    def split_field(f) f ? f.split(/,\s+/).collect{|i| i.downcase } : [] end
+    def split_field(f) f ? f.split(',').collect{|i| i.strip.downcase }.reject(&:empty?) : [] end
 
     def choose_header(src, dst)
       connections = split_field(src['connection'])

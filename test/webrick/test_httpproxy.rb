@@ -17,6 +17,17 @@ class TestWEBrickHTTPProxy < Test::Unit::TestCase
     super
   end
 
+  def test_split_field_rfc9110
+    proxy = WEBrick::HTTPProxyServer.allocate
+    assert_equal(%w(close keep-alive), proxy.send(:split_field, "close,keep-alive"))
+    assert_equal(%w(close keep-alive), proxy.send(:split_field, "close, keep-alive"))
+    assert_equal(%w(close keep-alive), proxy.send(:split_field, "close , keep-alive"))
+    assert_equal(%w(close keep-alive), proxy.send(:split_field, "close\t,\tkeep-alive"))
+    assert_equal(%w(close keep-alive), proxy.send(:split_field, " close , keep-alive , "))
+    assert_equal([], proxy.send(:split_field, nil))
+    assert_equal([], proxy.send(:split_field, ""))
+  end
+
   def test_fake_proxy
     assert_nil(WEBrick::FakeProxyURI.scheme)
     assert_nil(WEBrick::FakeProxyURI.host)
